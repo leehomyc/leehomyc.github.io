@@ -2022,7 +2022,6 @@
 
     <!-- News Timeline -->
     <h2 class="section-title" id="news">Latest News</h2>
-    <p style="text-align: center; margin: -20px 0 28px;"><a href="#x-feed">See live posts on X</a></p>
     <div class="news-list">
 
         <div id="news-primary-fd-opsd-2026" class="news-item" data-aos="fade-up">
@@ -2437,39 +2436,6 @@
             </div>
         </div>
     </div>
-
-    <!-- Live public X timeline -->
-    <section aria-labelledby="x-feed" style="max-width: 780px; margin: 0 auto; padding: 0 24px;">
-        <h2 class="section-title" id="x-feed">Latest on X</h2>
-        <p style="text-align: center; margin: 0 0 16px;">
-            <a href="https://x.com/hyang_ust">View @hyang_ust on X</a>
-        </p>
-        <div id="x-profile-timeline" aria-label="Public posts from @hyang_ust">
-            <a class="twitter-timeline" data-height="420" data-dnt="true"
-                data-chrome="noheader nofooter transparent" href="https://twitter.com/hyang_ust">Posts by @hyang_ust</a>
-        </div>
-        <script>
-            (() => {
-                const timeline = document.getElementById('x-profile-timeline');
-                const loadTimeline = () => {
-                    const script = document.createElement('script');
-                    script.src = 'https://platform.twitter.com/widgets.js';
-                    script.async = true;
-                    document.head.appendChild(script);
-                };
-                if ('IntersectionObserver' in window) {
-                    const observer = new IntersectionObserver((entries) => {
-                        if (!entries.some((entry) => entry.isIntersecting)) return;
-                        observer.disconnect();
-                        loadTimeline();
-                    }, { rootMargin: '300px' });
-                    observer.observe(timeline);
-                } else {
-                    loadTimeline();
-                }
-            })();
-        </script>
-    </section>
 
     <!-- Service -->
     <h2 class="section-title" id="service">Selected Service</h2>
