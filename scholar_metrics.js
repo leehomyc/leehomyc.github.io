@@ -1,5 +1,5 @@
 window.scholarMetrics = {
-  citations: 8314,
+  citations: 8651,
   hIndex: 36,
   updatedAt: "2026-11-01T03:21:20Z",
   source: "Google Scholar",
