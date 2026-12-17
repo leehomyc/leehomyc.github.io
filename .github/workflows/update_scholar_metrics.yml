@@ -2,8 +2,15 @@ name: Update Scholar Metrics
 
 on:
   schedule:
-    - cron: '17 3 * * 0'
+    - cron: '17 3 * * 0,3'
   workflow_dispatch:
+    inputs:
+      citations:
+        description: "Optional verified all-time Google Scholar citations (supply both or neither)"
+        type: string
+      h_index:
+        description: "Optional verified all-time Google Scholar h-index"
+        type: string
   push:
     branches: [master]
     paths:
@@ -37,6 +44,9 @@ jobs:
           pip install requests
 
       - name: Refresh Scholar metrics
+        env:
+          VERIFIED_CITATIONS: ${{ inputs.citations }}
+          VERIFIED_H_INDEX: ${{ inputs.h_index }}
         run: |
           python update_scholar_metrics.py
 

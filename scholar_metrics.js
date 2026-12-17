@@ -1,7 +1,7 @@
 window.scholarMetrics = {
   citations: 8651,
-  hIndex: 36,
-  updatedAt: "2026-11-01T03:21:20Z",
+  hIndex: 37,
+  updatedAt: "2026-12-17T15:23:00Z",
   source: "Google Scholar",
-  sourceUrl: "https://scholar.google.com/citations?hl=en&user=jpIFgToAAAAJ"
+  sourceUrl: "https://scholar.google.com/citations?user=jpIFgToAAAAJ&hl=en"
 };
