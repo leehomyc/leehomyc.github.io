@@ -8,7 +8,7 @@ from pathlib import Path
 import requests
 
 
-PROFILE_URL = "https://scholar.google.com/citations?hl=en&user=jpIFgToAAAAJ"
+PROFILE_URL = "https://scholar.google.com/citations?user=jpIFgToAAAAJ&hl=en"
 ROOT = Path(__file__).resolve().parent
 OUTPUT_PATH = ROOT / "scholar_metrics.js"
 INDEX_PATH = ROOT / "index.html"
@@ -80,8 +80,8 @@ def main():
             raise ValueError("Could not find valid citation and h-index rows")
     except requests.HTTPError as exc:
         if exc.response is not None and exc.response.status_code in (403, 429):
-            print("::warning::Google Scholar blocked this refresh; preserving the last verified metrics and timestamp.", file=sys.stderr)
-            return 0
+            print("::error::Google Scholar blocked this refresh; preserving the last verified metrics and timestamp.", file=sys.stderr)
+            return 1
         print(f"::error::Scholar refresh failed: {exc}", file=sys.stderr)
         return 1
     except (requests.RequestException, ValueError) as exc:
