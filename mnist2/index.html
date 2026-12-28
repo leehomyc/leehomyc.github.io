@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One digit, two tiny models · Harry Yang</title>
+<meta name="description" content="Draw a digit and compare a 115-byte and a 149-byte MNIST classifier in real time. Try real examples where they disagree.">
+<meta name="theme-color" content="#f7f7f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='17' height='17' fill='%23274ce2'/%3E%3Crect x='13' y='13' width='17' height='17' fill='%23df4a1b'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#171925;--muted:#5e6270;--line:#dedfd9;--blue:#294de2;--rust:#c84319;--bg:#f7f7f2;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:auto;max-width:1112px;padding:0 36px 30px}
+button,a,summary{touch-action:manipulation}
+button{background:transparent;color:inherit;border:0;cursor:pointer;padding:0;line-height:1.3;font-family:inherit;font-size:14px;font-weight:600}
+button:disabled{opacity:.36;cursor:default}
+a{color:var(--blue);text-underline-offset:3px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.row,header,footer,header a,.tool,.tools,.label,#challenge,.models,.score,summary,.status,.meter,.sampleHead{display:flex;align-items:center}
+.row,header,footer,.score,summary,.sampleHead{justify-content:space-between}
+header{height:75px;border-bottom:1px solid var(--line)}
+header a{gap:8px;color:var(--ink);font-weight:600;text-decoration:none;font-size:14px}
+header a:first-child{font-size:17px;font-weight:700;letter-spacing:-.04em;gap:11px}
+header a:hover,.tool:enabled:hover,summary:hover{color:var(--blue)}
+header svg.logo{width:28px;height:28px;stroke:none}
+h1{font-size:clamp(42px,6vw,72px);letter-spacing:-.067em;line-height:1.05;margin:36px 0 12px;font-weight:700}
+.intro{margin:0 0 28px;color:#505464;font-size:18px}
+main{display:grid;grid-template-columns:minmax(320px,39fr) minmax(0,61fr);gap:32px;align-items:stretch}
+.draw,.results{min-width:0}
+.label,.modelName,.sampleHead span,.subhead{font:600 12px/1.3 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.label{gap:8px}
+.tools{gap:18px}
+.tool{gap:5px;min-height:40px}
+.draw>.row,.results>.row{min-height:42px;margin-bottom:9px}
+.padbox{position:relative;isolation:isolate}
+#pad{display:block;aspect-ratio:1;width:100%;border-radius:18px;touch-action:none;background-color:#151827;background-image:radial-gradient(#393d50 1px,transparent 1.2px);background-size:calc(100% / 28) calc(100% / 28);cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#hint{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#b5b9ca;font-size:20px;font-weight:500}
+#hint[hidden]{display:none}
+.sampleHead{margin:17px 0 9px}
+#identity{font:13px/1.2 var(--mono);letter-spacing:0;color:var(--muted);text-transform:none}
+#examples{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+#examples button{height:42px;font:600 17px var(--mono);background:white;border:1px solid var(--line);border-radius:8px}
+#examples button[aria-pressed=true],#examples button:hover{color:#fff;background:var(--ink);border-color:var(--ink)}
+.results{display:flex;flex-direction:column}
+.status{font-size:14px;color:var(--muted);gap:7px}
+.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#969cae}
+.status[data-mode=same]:before{background:#16845a}
+.status[data-mode=split]:before{background:linear-gradient(90deg,var(--blue) 50%,var(--rust) 50%)}
+.models{align-items:stretch;gap:14px;flex:1}
+article{--c:var(--blue);--pale:#e8edff;flex:1;display:flex;flex-direction:column;background:white;border:1px solid var(--line);border-radius:18px;padding:23px 22px 20px;min-width:0;overflow:hidden}
+article+article{--c:var(--rust);--pale:#fbe7de}
+.modelName{color:var(--c);margin:0 0 4px;display:flex;align-items:center;gap:7px}
+.modelName:before{content:"";display:inline-block;width:9px;height:9px;background:var(--c)}
+.size{font-weight:700;font-size:clamp(25px,2.8vw,34px);letter-spacing:-.05em;line-height:1.2}
+output{display:flex;align-items:center;justify-content:center;flex:1;min-height:145px;font-size:clamp(125px,13vw,159px);line-height:1;letter-spacing:-.055em;color:var(--c);font-weight:700;font-variant-numeric:tabular-nums;padding:0 .05em 5px 0}
+.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.bar{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;text-align:center;font:13px var(--mono);color:var(--muted);height:76px}
+.bar i{display:block;background:var(--pale);border-radius:3px;min-height:3px}
+.best{font-weight:700;color:var(--c)}
+.best i{background:var(--c)}
+.score{border-top:1px solid #e5e6e5;margin-top:19px;padding-top:14px;gap:3px;color:var(--muted);font-size:13px}
+.score strong{font-size:18px;letter-spacing:-.03em;color:var(--ink)}
+.note{font-size:13px;color:var(--muted);margin:12px 0 15px}
+#challenge{background:var(--ink);color:white;justify-content:center;gap:10px;height:46px;border-radius:11px;font-size:15px;width:100%}
+#challenge:hover{background:#333a54}
+#challenge:active{transform:translateY(1px)}
+details{border-top:1px solid var(--line);margin-top:30px}
+summary{cursor:pointer;font-weight:600;padding:21px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';font:24px var(--mono)}
+details[open] summary:after{content:'−'}
+.explain{max-width:78ch;margin-bottom:20px;color:#434858}
+.explain p{margin:0 0 12px}
+.sources{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding-bottom:23px}
+.source{background:#eceeea;border-radius:12px;min-width:0;padding:18px}
+pre{font:14px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;margin-bottom:0}
+.save{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--muted);padding:20px 0;gap:10px;flex-wrap:wrap}
+footer a{color:inherit}
+.sr{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:960px){
+body{padding-inline:24px}main{gap:20px}article{padding:19px 14px}.models{gap:10px}.bars{gap:3px}.score{font-size:12px}.score strong{font-size:16px}#examples{gap:3px}
+}
+@media(max-width:790px){
+body{max-width:560px;padding:0 16px 17px}header{height:55px}header a:first-child{font-size:15px;gap:7px}header a{font-size:13px;gap:3px}header svg.logo{width:23px;height:23px}
+h1{font-size:clamp(25px,7.75vw,40px);margin:19px 0 6px;letter-spacing:-.06em}.intro{font-size:14px;line-height:1.35;margin:0 0 7px}
+main{display:block}.draw>.row,.results>.row{margin:0 0 4px;min-height:34px}
+.label,.sampleHead span,.modelName{font-size:11px;letter-spacing:.05em}.tool{min-height:36px;font-size:13px}
+#pad{aspect-ratio:1.22;width:100%;height:auto;margin:auto;border-radius:13px}
+.padbox{background:#151827;border-radius:14px;overflow:hidden;touch-action:none;cursor:crosshair}
+.sampleHead{margin:9px 0 6px}#examples button{height:37px;font-size:15px;border-radius:7px}
+#identity{font-size:11px}.results>.row{margin-top:6px}.status{font-size:12px}
+article{padding:13px 13px 11px;border-radius:14px}.size{font-size:22px}.modelName{margin-bottom:2px}
+output{min-height:0;font-size:clamp(55px,9.7svh,85px);line-height:1.06;margin:2px 0}
+.bar{height:44px;font-size:11px;gap:3px}.score{margin-top:10px;padding-top:8px;font-size:11px}.score strong{font-size:14px}
+.note{font-size:12px;line-height:1.4;margin:10px 0}#challenge{height:42px;font-size:14px}details{margin-top:20px}summary{padding:15px 0;font-size:15px}.sources{grid-template-columns:1fr}.explain{font-size:14px}footer{font-size:12px}
+}
+@media(max-width:380px){body{padding-inline:12px}article{padding:10px 9px}.score{flex-wrap:wrap;font-size:10px}.size{font-size:20px}.bars{gap:2px}.tools{gap:12px}.bar{font-size:10px}}
+</style>
+</head>
+<body>
+<header>
+<a href="/"><svg class="logo" viewBox="0 0 28 28" aria-hidden="true"><path fill="#294de2" d="M0 0h17v17H0z"/><path fill="#d84917" d="M11 11h17v17H11z"/><path fill="#171925" d="M11 11h6v6h-6z"/></svg>Harry Yang</a>
+<a href="/mnist/">Original MNIST demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</header>
+<h1>One digit. Two tiny models.</h1>
+<p class="intro">Draw with your finger, mouse or pen. Both models read your digit as you write.</p>
+<main>
+<section class="draw" aria-label="Digit input">
+<div class="row"><div class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-5 2zM15 5l4 4"/></svg>Draw here</div>
+<div class="tools">
+<button class="tool" id="undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12"/></svg>Undo</button>
+<button class="tool" id="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 19 8-8a2 2 0 0 0 0-3l-5-5a2 2 0 0 0-3 0L2 14l6 6h14M7 9l9 9"/></svg>Clear</button>
+</div></div>
+<div class="padbox"><canvas id="pad" width="560" height="560" aria-label="Draw one digit, or use the examples below"></canvas><span id="hint" hidden>Draw a digit from 0 to 9</span></div>
+<div class="sampleHead"><span>MNIST examples</span><span id="identity"></span></div>
+<div id="examples" role="group" aria-label="Try an MNIST test digit"></div>
+</section>
+<section class="results" aria-label="Model comparison">
+<div class="row"><div class="label">Predictions</div><span class="status" id="status"></span></div>
+<div class="models">
+<article><h2 class="modelName">Compact</h2><div class="size">115 bytes</div>
+<output aria-label="Compact prediction" aria-live="off">–</output><div class="bars" aria-hidden="true"></div>
+<div class="score">Test accuracy <strong>95.59%</strong></div></article>
+<article><h2 class="modelName">Dual view</h2><div class="size">149 bytes</div>
+<output aria-label="Dual view prediction" aria-live="off">–</output><div class="bars" aria-hidden="true"></div>
+<div class="score">Test accuracy <strong>96.78%</strong></div></article>
+</div>
+<div class="sr" aria-live="polite" id="spoken"></div>
+<div class="note">Taller bars mean a closer match. Test accuracy is measured on 10,000 MNIST digits.</div>
+<button id="challenge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1.8 0 3-1.6 4-3M14 9c1-1.6 2.1-3 4-3h3m-3-3 3 3-3 3"/></svg><span>Try a disagreement</span></button>
+</section>
+</main>
+<details>
+<summary>How it works &amp; Jelly source code</summary>
+<div class="explain">
+<p>A raw MNIST digit takes 784 bytes. Each classifier fits into less than a fifth of that, including its weights. The sizes use <a href="https://github.com/DennisMitchell/jellylanguage/wiki/Code-page">Jelly’s single-byte encoding</a> and exclude the interpreter and this web page.</p>
+<p><b>Compact</b> straightens the digit using its slant and the vertical spread of its ink. It uses 48 measurements of stroke direction. <b>Dual view</b> straightens the same digit two ways, combines the measurements and scores them with one set of weights.</p>
+<p>The browser runs JavaScript versions of both classifiers. Your drawing is scaled and centered in a 28 × 28 grid. Examples come directly from the MNIST test set. The bars are scaled separately for each model and show relative scores. They are not probabilities.</p>
+<p>Compact recognized 9,559 digits and Dual view recognized 9,678. We compared several candidates on this test set, so results on new handwriting may differ. These experiments build on <a href="https://x.com/MilesCranmer/status/2137236204248764563">Miles Cranmer’s NumPy classifier</a> and <a href="https://x.com/SolsticeEm73365">@SolsticeEm73365’s</a> 130-byte Jelly classifier.</p>
+</div>
+<div class="sources">
+<div class="source"><div class="row"><b>Compact</b><a class="save" download="compact.jelly">Download 115 B ↓</a></div><pre></pre></div>
+<div class="source"><div class="row"><b>Dual view</b><a class="save" download="duo.jelly">Download 149 B ↓</a></div><pre></pre></div>
+</div>
+</details>
+<footer><span>Drawings stay on your device.</span><a href="/">Harry Yang</a></footer>
+<script>
+'use strict';
+// Each Jelly literal encodes one sine-weight vector per byte.
+// Integer powers are formed exactly, then rounded to binary64 for sin.
+const decode = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+const programs = ["MTQTUn/pAekBEQE64ekBggOR8yJACSxawUkrMlwMkQxaDDIFE+hQDOkfiREfNByFDVORAySKRn/+nmV7KHdWQHta+A3s7k8l+aQEQyEO0D14K5f2jSIybxqjk7CMkJJ0qODeMnXyly9D/CofhQ1T6Q5N/Q==", "MTQTUn/pAekBEQE6lUZTETIzmSzh6QGCAxExLjI1mZHzIkAMgwksWsFJKzJcDJEMWgwyBRPoUAzpH4kRHzUchQ1TkQMkikYpU3/+nud7eixWQHpa+FOtnPJgMV0lyKRX9NMO7/P59ih8K5f2PasygBoPfLwp8zt0lQ1093DcdBDyl8qzeRyZFxRdMvwqH4UNU+kOTf0="].map(decode);
+const weights = programs.map(bytes => {
+  const keys = bytes.slice(bytes.indexOf(254)+1, bytes.indexOf(252));
+  return Array.from(keys, k => Float64Array.from({length:10},
+    (_,p) => Math.sin(Number(BigInt(k)**BigInt(p+1)))));
+});
+const basis = Array.from({length:5},(_,f) =>
+  Float64Array.from({length:27},(_,i)=>Math.sin((f+1)*(i+1)/10)));
+
+function project(input, mixed, denominator, k) {
+  const pixels = new Uint8Array(784);
+  for(let y=0;y<28;y++){
+    const shift=denominator ? Math.floor((y-14)*mixed/denominator) : 0;
+    for(let x=0;x<28;x++) pixels[28*y+x]=input[28*y+((x+shift)%28+28)%28];
+  }
+  // Three fields: horizontal energy, cross product, vertical energy.
+  // At the ragged edges Jelly retains the unmatched term in the product.
+  const row=new Float64Array(3*k*27);
+  for(let y=0;y<27;y++){
+    for(let x=0;x<27;x++){
+      const i=(y+1)*28+x+1;
+      const dx=x<26 ? pixels[i+1]-pixels[i-1] : 0;
+      const dy=y<26 ? pixels[i+28]-pixels[i-28] : 0;
+      const cross=x===26 ? dy : y===26 ? dx : dx*dy;
+      for(let u=0;u<k;u++){
+        const j=(y*k+u)*3, s=basis[u][x];
+        row[j]+=dx*dx*s;
+        row[j+1]+=cross*s;
+        row[j+2]+=dy*dy*s;
+      }
+    }
+  }
+  const features=new Float64Array(3*k*k);
+  for(let v=0;v<k;v++) for(let y=0;y<27;y++)
+    for(let j=0;j<3*k;j++) features[3*k*v+j]+=basis[v][y]*row[3*k*y+j];
+  return features;
+}
+function infer(input){
+  let mixed=0,vertical=0,ink=0;
+  for(let i=0;i<784;i++){
+    const x=i%28-14,y=Math.floor(i/28)-14;
+    mixed+=x*y*input[i];vertical+=y*y*input[i];ink+=input[i];
+  }
+  if(!ink)return null;
+  const compact=project(input,mixed,vertical,4);
+  const duo=project(input,mixed,23*ink,5);
+  const second=project(input,mixed,1.25*vertical,5);
+  for(let i=0;i<duo.length;i++)duo[i]+=second[i];
+  return [compact,duo].map((features,m)=>{
+    const scores=new Float64Array(10);
+    weights[m].forEach((w,i)=>{
+      for(let d=0;d<10;d++)scores[d]+=features[i]*w[d];
+    });
+    return {scores,digit:scores.indexOf(Math.max(...scores))};
+  });
+}
+
+const $=id=>document.getElementById(id);
+const sourceText=["14ŒR\nḋ¢ḋ¢×¢:§ḋ¢²¤Ɗṙ\"@µ,ZḊI+2\\€Ɗ€Z€2¦ŒċP€ḋþ⁹×þ4÷⁵ÆSƊ¤$⁺F\n“ƒe{(wV@{ZẏÆġŀO%żƥ¥C!ÇẊ=x+Ƥẇ⁽\"2oȷɲƓỊ⁼ƇƑtƭṭṛ2uṗƤ/C‘*þ⁵ÆSḋÇM’", "14ŒR\nḋ¢ḋ¢×¢:ⱮFS×23Ʋ,§ḋ¢²¤×1.25ƲƊṙ\"@€³µ,ZḊI+2\\€Ɗ€Z€2¦ŒċP€ḋþ⁹×þ5÷⁵ÆSƊ¤$⁺F)S\n“ƒḃ{z,V@zZẏSḌƈṗ`1]%ṀƥWṡạÇṁṙżẇ(|+Ƥẇ=Ạ2°ȷÐ|Ỵ)ṙ;tⱮÆtẋpṇtÑṗƤȮṂy÷ƲçÞ]2‘*þ⁵ÆSḋÇM’"];
+document.querySelectorAll('.source').forEach((box,m)=>{
+  box.querySelector('pre').textContent=sourceText[m];
+  box.querySelector('a').href=URL.createObjectURL(new Blob([programs[m]],{type:'application/octet-stream'}));
+});
+const panels=Array.from(document.querySelectorAll('article'),item=>{
+  const bars=Array.from({length:10},(_,d)=>{
+    const bar=document.createElement('div');
+    bar.className='bar';
+    bar.innerHTML='<i></i>'+d;
+    item.querySelector('.bars').append(bar);
+    return bar;
+  });
+  return {bars,answer:item.querySelector('output')};
+});
+function display(input){
+  const result=input&&infer(input);
+  const same=result&&result[0].digit===result[1].digit;
+  $('status').dataset.mode=result?(same?'same':'split'):'empty';
+  $('status').textContent=result?(same?'Models agree':'Models disagree'):'Waiting for a digit';
+  $('spoken').textContent=result?('Compact predicts '+result[0].digit+'. Dual view predicts '+result[1].digit+'. '+$('identity').textContent):'Drawing cleared';
+  panels.forEach(({bars,answer},m)=>{
+    const {scores,digit}=result?result[m]:{scores:new Float64Array(10),digit:-1};
+    const lo=Math.min(...scores),span=Math.max(...scores)-lo;
+    answer.textContent=digit<0?'–':digit;
+    bars.forEach((bar,d)=>{
+      bar.classList.toggle('best',d===digit);
+      bar.firstChild.style.height=(span?70*(scores[d]-lo)/span:0)+'%';
+    });
+  });
+  $('undo').disabled=!strokes.length;
+  $('clear').disabled=!result;
+  $('hint').hidden=!!result;
+}
+// Zero runs are stored as a zero followed by the run length.
+const samples=[[3, 0, "AHwLlv3KHwAXJfv7/WsAFhXF+/v9awAVbr77+/v9qW0+ABP9+/v7+/37+9wzABG2//39/f3q3v39/QAQP939+/v7k00+gPv7aQAOIOf7/fvciQoAAh/m+/NxBQAMJfv7/bwUAAVt+/37IwAMJfv7yR4ABh/I/fsjAAwl/f0ACCDK//2kAAyM+/sACG37/fsjAAzZ+/sABhU/5/v95h4ADNn7+wAGkPv7+909AA3Z+/sABbbd+/v7tAAO2v39SUnk/f3//f39/QAPcfv7/fv7+/v9+/v7kwAPH+b7/fv7+/v95r0jCgAQPo79+/v7+/1rABVIrvutR0geAHs="], [2, 1, "AIAm/m0AGVf8UgAZh/EAGS30lgAZVP4/ABnK3wsAGCD+2AAZX/7DABmM/k0AGDntzQgAGHz/pQAZq/5RABgY6NcAGXj+nwAZl/6OABnk/kIAGD37/kIAGI3+zQMAFwrX/nkAGAXGsAoAfg=="], [1, 2, "AF50fav//5ZdABSp/f39/f392h4AEqn9/f3VjrD9/XoAETT6/dIgDAABBs79jAARTfvSGQADevj9QQASHxIABNH9/UEAF3X3/cYKABZM9/3nPwAXgP39kAAXsPb9nwwAFhnq/ekjABfG/f2NABdO+P29DAAWE8j9/Y0AF4b9/a0MABf4/f0ZABj4/f0rFBQUFAUAAQUUFCWWlpaTCgAJ+P39/f39/f2oj6b9/f39/f39ewAJrv39/f39/f39/f39+ff3qXV1OQAKdnt7e6b9/f2be3spAJM="], [18, 3, "AHYMKZKSMAAWDIH9/f36oxIAFIX9/f39/f3lRgATZf38kWZr7f33gAoAEbX9pwADPev9/aMFABD//SsABDrB/f2kBAAPu/0gAAU37P39VgAPkv0gAAFkvldXV5P9/XsAD179Tij4/f39/f39/d9UDwANDlwMI/D9/f39/f39/f30WQoAD0uhs/39/f39/f39/dErABADEBAnJhAQkfP9/bkwAA0UOgAIOtH9/bcADE3d908ACA3b/fBIAAta9/38OQAINfv9vwAMdP39OwAIY/z9kQAMDrz93Z4mAARv0/b9/ZEADQzd9v37+fn5+f39/f3IEwAPX7fk/f39/f39w3wXABIYJYpKflglBwB2"], [4, 4, "AJYy4AAHRh0AEXnnAAeUqAAQBMPnAAdg0gsAD0X8hgAHcvwVAA4t7NkMAAfA/BUADqj3NQAHEv/9FQANVPLTAAiN/b0FAA2p/GoAByDo+kIADQ/h/AAIhvzTAA4W/KQACKn8pwAOCczREgAGFv39awAPqfzHVVVVVYGkw/z8agAPKar1/Pz8/Ojn+/z8CQARMVRUVFQAAqH8/AAZf/z8LQAYgP39ABl//PwAGYf89AAZ6OxvABmzQgBe"], [8, 5, "AIERLy8vEIFVLwASS5nZ/f391/b9/QAPI470/P39/f39/f39/QAPP/39/f39/f3VqqqqqgALFIRIAAE57uPuqHxFFAsADgvO/U4AAiAAAR4CABEGsf2ECgAWDIX96Q8AF1z93xwAGJb9rgAZ6v32fzEAF//9/f37k1t5VSoqVRwAD4v9/f39/f39/f39/eioAA4DNdre+/39/f39/f39/HwAEUNIyP39/f39/f2vABN4/fmYM6T9/a8AEzL9/f28/P39lAATCaf9/f39+q8LABQXtOf93YAAGF2VFgB7"], [11, 6, "AF4HzP2wABcHlvz8fQAXdfy6OAAYjfx2ABma9zIAGBr9xAAZlv3EAAc5VVUmAA7h/WAABZfi8/z87n0ADArl4gADBDbl/f/qr+H/5B8AC278lgACGoD8/OOGHAACsvw4AAuf/HEAApb9/LorAASN/DgAC7n8cQABJu39lwYABY3KBgALxv1yAAGT/aMAB5rFAAzF/HEAAaz8vAAGGv2rAAzF/HEAARPn93oTAATI9DgACxre/HEAAhnL/MENAAFMyPl9AA25/bMKAANMIx2a/fR9AA4c0f3EUjk5g8X8/dZRABAZ2Pz8/P38/PycEwASEGeL8IyLiygAlw=="], [0, 7, "AMpUuZ+XPCQAFt7+/v7+8cbGxsbGxsbGqjQADENySHKj4/7h/v7++uX+/owAERFCDkNDQzsV7P5qABhT/dESABcW6f9TABiB/u4sABc7+f4+ABiF/rsFABcJzfg6ABh+/rYAGEv78DkAFxPd/qYAFwPL/tsjABcm/v5NABcf4P5zAQAXhf7+NAAXPfL+/jQAF3n+/tsoABd5/s8SACo="], [61, 8, "AJkrLy8AFwls+f390M/Pz5VBDQAPCbj+/f39/v39/f791RkADTfL/v7Hf388XVREl97+oQANiv39xxMAB5v90wANiv39EQAHSvH90wANaf39ZgAGIuX9/aAADpX+5SgAAyaZ/v7+tBkADhPG/s8JIkjr/f3giw0AEBHT/dfw/v3qgBEAEmbl/f395E0NABFGqv7+/v7+/ncAEBqC5v79/blzQNP9+BUADqbo/f33oi4NB1v1/f44AA6A/f390l1/n8z9/f3kDwAPhvH+//7+/v7+/uQiABEbc4zOzs7PznsPALQ="], [7, 9, "ALMOlcEFABdb4P39EwAWHOv+/f2mEgAVkP3+/f397nMGABIf8f3Quf39/ecYABJP/sEAAQhi2/7/yRIAEVb9UAADtv3+vwwAEa/9mwAD6v3+hwASVv3QKFWm++3+7CoAERLu/f79/bkk2P2YABJE8P/+kQgAAYb+3yMAEkSejgwAAgmv/aEAGVj94hIAGAKm/X4AGTD1/SYAGXP+rAkAGBXa/i4AGR7+pQAauvQqABkO304APA=="], [33, 4, "AHoQAgAau7BMAAoWBAANif5xAAqGiwANbP5xAAlF+P4ADdX+cQAJhf7MAAws8P5xAAnK/k4ADGX+/mYACAfP9RAACwzY/q0ACVb+mQAMm/7+LwAJuP6ZAAtO8P7eCAAID87+mQAKDsv+/jAACTD+/jYACiT+/q0DAAkw/v4jAAlHzP7aGQABAQwMDAcMDAEAATD+rQEACZb+/uGUlJf+/v/N/v5aDXb+nQAK6f7+/v7+/v7+/trh0/7L4P41AApr/v7gyb29e0dHERsHRbL+zw8ACgQ1NRwKAAmU/pYAGRUjCgCu"], [211, 5, "ALgPR/z88P/YEwASNZrt7tRYeP26DgAQBYDl1GUuA0Th0REAEEfD8poPG3zA/bkwABCA+8tTP33g/dBgEAAQgPrGDQABgP2kXw4AESPmlwYAAgMLAgATSP2TABkb4KQCABmz/bAAGRXD/IEdABgRyP2ZHQAYDGT97jUAGAEZ0fooABk8/W4AGBy6/VIAERqRAAQHl/2nDAARJPIzAAIszv2nDAASBYfk26Ps9E8LABQEarDLh0QARw=="], [62, 9, "ALKO/sysx4xbGwIAEkTeUUqZue3t+sIdABGmxAAGc1ELABHVnwAZB9xzABki9oIAGqj2FQAEikUAE4P+YwAEvYsAE1L+awADVeVZABMCxOQLAAKa/jkAFG7+gQEJz/85ABXB/re8r/45ABURdJMWkv45ABlj/jkAGWP+OQAZp/45ABmH6AgAGWP7NAAZY/YpABl+5QBD"], [290, 8, "AJfS/r0AGI/8/YAAF5D7/bkDAAJl8fHxmwAPKev93WsAAmf4/f28RwAP2P3cKQACaPb9ZRkKAA8m7f16AAO9/e02ABGU/a8GAAJk9P1hABEj8f2iAAFBdPP94iYAEXD9/by39P39/f3aQwAQcP39/f39/f39/f3XaAAPcP39/cvC8f3Rzv395BcADh9HikcLAAHK/UEPX+z9fAAUs/1BAAKq/eMAFEj9QQACU/31RgATSP1RAAIj8v1oABMc2ud9AAKj/WgAFHL46DwKqv1oABW2/f3F/f1oABUbkP39/f1oABYakv39rDMAWw=="], [318, 2, "AHYHfJa0//7//v7tcwMAEJv9/f39wKDZ/f39vBsADpP4jD0KCgQAAQYKG8D71x0ADaPlFgAJzf3UGwAMLkMGAAkY2f25BAAYWPb9QgAZs/3nABl9/fo9ABEFBgYGAgACJv39XQAOD2ac7v39/bOcUhbt/V0ADT7Z/f39/f39/f39z+31EwAMDuvyo21tLS8WbXry/f3zAA2i/bUACE31/fMADbv9tQAIN/L9ngANu/21AAcKzP3pyAANu/27AwAFENz96zULAA1f+P2AAAQ46v39ZgAQu/37lkZLm+79/F8EABAwtf39/f39/f1bABMOX6/9/f2GLgMAeg=="], [245, 3, "AHSfABv6QwAaZtEpABqSs2pqa2pqhNOWGwARJKL9/dTh/f2u/z8AEgY/PwABFWs/Uv0/ABg7+fo6ABcpvvxzAAE2ABVQ3/z8qNP209NrRwAQ0v39/f3UgzUAAj6N6JwHAA3a/NKNPwAHKeCcAA0MFQsACQKw/AAZd/ziABh0+eIqAApC/f0kAAgk0v3fUAALBoXv85srAANAXr7y/b0oAA4RU37f6Ojp9/vnj0EFABIqVFSRmU0Asw=="], [324, 0, "AHxWw30AGCnl/uIWABe5/sz9MgAWUvWsCMuIABbm/lVg3lEAFSfz0wfD/sAYABSU/mEAAVvc/u5gABIM2/5GAAIJif7+kgUAEBX+8ywAAwI84P5rABAV/uAABjHN/YQAD2b+jwAHPfCuAA95/mUACH7BBQAOc/4fAAil/hQADhX+fQAIfv4UAA4V/oYACIf+FAAOFf7gAAcy9uUOAA4K1OUKAAZH+3AAEK/+aQAGkeUAEXf+uAMABBvamgAREez+XgAEmscHAHg="], [358, 7, "ALhGw2AAGAKy/pkADDlUAAot/v6ZAAxo2jwJAAiA/vZTAAwQqf7e2aB5NhkeeYn3/qoAD13R/v7+/v7+/v7+/ngAEAUJLjVqampqNZP+eAAZa/54ABlr/ngAGWv+eAAZHP5+ABkK/tgAGQGv2AAaqdgAGqnjEQAZmv9IABlJ/uQbDAAXGvD9vB0AGNv+/h0AGD/+5RIAPw=="], [115, 4, "AH9o/lIAGGr8/UUAFzr69VMAFyrh+m0AFyDi+24AFwSt/IsAAwMBABN0/qYAAwKqZAASH+HRKAADHv7TCAARlv5vAAMFov67ABEk97MBAAMi/v5tABFx/rQBAAN3/v4YABEq+v6tNAABJfL+mgIAEnv9/u648v77GAAUWOH+/v7+vgAWBgk0/vMfABhA/toAGbT+kwAYMPn+kwAYO/7yOQAYJvS/AH0="], [217, 6, "AIMEOGmbw5sxABMFOq3+/v7+/s0AEie3/v7+/uq9vSoAEASG8f7+74YuGAATiv7+/rcsABQEiP3++Y0JABWI/v7fYQAVBIr9/vg4ABZi/v7+PQAWO+/++WMBABUBp/7+7WoLAgAUC/7+/v7+/pEZABOM/v7+/v7+/tQXABLS/vFVVVWW/v51ABLS/pEAAzP+/pUAEtL+hgADrP7+lQAS0v6GAAEFjf3+5B8AEov+4L7G/v7+XwATBcv+/v7+5mABABRlyv7Lmh4AfQ=="], [403, 8, "AJ0Zwv96ABUUHDIPcvbpABNYr/79/ZIAAZzvGAAPL5Dq7P3+7dJjAAHRzCQADRCH5/39ULE6SigAAUz+eQAOn/7/4oAIAAQv52MPAA0l8/2XFQAFJeSiAA9P/bkAB23hEgAPT/3QHwAFE81jABASyP3aNQAEFM0IABKH6P6bGwABDrrrDwASDy/c/eixlf2nABUGkff9/v2pBgAWJ9D+/f2nCQAViP3QQrn9OgAUE+/+JgABMfY6ABSZ/aoAARnirgkAFHT9mxPE/TEAFQbc9e/6mQIAFi/m52oAYA=="], [266, 8, "AH5Auf6GEwAVDLn3/v39yBcAEw+1/f2gx/39NQATmf35ZwABbP39pQAREqbt/YUAAmz9/ZcAEBKx/f39awACh/39NQAQUf39/f1rFmn5/f01ABBR/f39qI/S/v39/ZAbCQAOUf39/f39/f79/f39/VAADibh/f39/f3+xHii/f1QAA9E/v7+/v6GBwACiv5QAA9E/f39v0wABML9UAAPdf39swsABB7c/VAADhrZ/dsPAAXC/f1QAA5R/f3VAAQdROH97zsADlH9/dUAAzaK/f3vVwAPrP391QV3rv/9/fBWABCB/f3uqv39//3lVAARTfP9/f39/bhrCwATIJP9/fZ4QAB8"]].map(([index,label,packed])=>{
+  const pixels=new Uint8Array(784),data=decode(packed);
+  let pos=0;
+  for(let i=0;i<data.length;i++){
+    if(data[i]===0)pos+=data[++i];else pixels[pos++]=data[i];
+  }
+  return {index,label,pixels};
+});
+const pad=$('pad'),pen=pad.getContext('2d',{willReadFrequently:true});
+const thumb=document.createElement('canvas');
+thumb.width=thumb.height=28;
+const ctx=thumb.getContext('2d');
+const image=ctx.createImageData(28,28);
+let active=null,strokes=[],selected=null,next=10,frame=0;
+function renderExample(){
+  samples[selected].pixels.forEach((v,i)=>{
+    const p=i*4;
+    image.data[p]=image.data[p+1]=image.data[p+2]=255;
+    image.data[p+3]=v;
+  });
+  ctx.putImageData(image,0,0);
+  pen.clearRect(0,0,pad.width,pad.height);
+  pen.imageSmoothingEnabled=false;
+  pen.drawImage(thumb,(pad.width-pad.height)/2,0,pad.height,pad.height);
+}
+function reset(){
+  if(frame)cancelAnimationFrame(frame);
+  frame=0;active=null;selected=null;strokes=[];
+  pen.clearRect(0,0,pad.width,pad.height);
+  $('identity').textContent='';
+  $('challenge').querySelector('span').textContent='Try a disagreement';
+  for(const b of $('examples').children)b.setAttribute('aria-pressed','false');
+}
+function choose(i){
+  reset();
+  selected=i;
+  const item=samples[i];
+  $('identity').textContent='Label '+item.label+' · #'+item.index;
+  if(i<10)$('examples').children[i].setAttribute('aria-pressed','true');
+  else $('challenge').querySelector('span').textContent='Next disagreement';
+  renderExample();
+  display(item.pixels);
+}
+for(let i=0;i<10;i++){
+  const btn=document.createElement('button');
+  btn.textContent=i;btn.setAttribute('aria-label','Try digit '+i);
+  btn.onclick=()=>choose(i);$('examples').append(btn);
+}
+$('challenge').onclick=()=>{choose(next);next=next+1===samples.length?10:next+1};
+$('clear').onclick=()=>{reset();display(null)};
+$('undo').onclick=()=>{if(strokes.length){active=null;strokes.pop();paint()}};
+function paint(){
+  frame=0;
+  pen.clearRect(0,0,pad.width,pad.height);
+  if(!strokes.length){display(null);return}
+  const radius=26;
+  let left=pad.width,top=pad.height,right=0,bottom=0;
+  pen.lineJoin=pen.lineCap='round';
+  pen.strokeStyle=pen.fillStyle='white';pen.lineWidth=2*radius;
+  for(const stroke of strokes){
+    pen.beginPath();
+    for(const [u,v] of stroke){
+      const x=pad.width/2+u*pad.height,y=v*pad.height;
+      left=Math.min(left,x-radius);right=Math.max(right,x+radius);
+      top=Math.min(top,y-radius);bottom=Math.max(bottom,y+radius);
+      pen.lineTo(x,y);
+    }
+    if(stroke.length===1){
+      pen.arc(pad.width/2+stroke[0][0]*pad.height,stroke[0][1]*pad.height,radius,0,Math.PI*2);
+      pen.fill();
+    }else pen.stroke();
+  }
+  left=Math.max(0,Math.floor(left));top=Math.max(0,Math.floor(top));
+  const w=Math.min(pad.width,Math.ceil(right))-left,h=Math.min(pad.height,Math.ceil(bottom))-top;
+  if(w<=0||h<=0){display(null);return}
+  // Pool the high-resolution stroke into a 20-pixel box with subpixel centers.
+  const raw=pen.getImageData(left,top,w,h).data;
+  const scale=20/Math.max(w,h);
+  const mass=new Float64Array(784);
+  let total=0,sx=0,sy=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const a=raw[(y*w+x)*4+3];
+    if(!a)continue;
+    const col=Math.floor((x+.5)*scale),row=Math.floor((y+.5)*scale);
+    mass[row*28+col]+=a;
+    total+=a;sx+=col*a;sy+=row*a;
+  }
+  if(!total){display(null);return}
+  const dx=Math.round(13.5-sx/total),dy=Math.round(13.5-sy/total);
+  const pixels=new Uint8ClampedArray(784);
+  for(let y=0;y<20;y++)for(let x=0;x<20;x++)
+    if(x+dx>=0&&x+dx<28&&y+dy>=0&&y+dy<28)
+      pixels[(y+dy)*28+x+dx]=mass[y*28+x]*scale*scale;
+  display(pixels);
+}
+function addPoint(e){
+  const r=pad.getBoundingClientRect();
+  const u=(Math.min(r.right,Math.max(e.clientX,r.left))-r.left-r.width/2)/r.height;
+  const v=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+  const stroke=strokes[strokes.length-1],last=stroke[stroke.length-1];
+  if(last&&last[0]===u&&last[1]===v)return;
+  stroke.push([u,v]);
+  if(!frame)frame=requestAnimationFrame(paint);
+}
+pad.onpointerdown=e=>{
+  if(active!==null||e.button!==0)return;
+  if(selected!==null)reset();
+  pad.setPointerCapture(e.pointerId);
+  active=e.pointerId;
+  strokes.push([]);
+  addPoint(e);
+};
+pad.onpointermove=e=>{if(active===e.pointerId)addPoint(e)};
+pad.onpointerup=e=>{if(active===e.pointerId){addPoint(e);active=null}};
+pad.onlostpointercapture=pad.onpointercancel=e=>{if(active===e.pointerId)active=null};
+pad.oncontextmenu=e=>e.preventDefault();
+function layout(){
+  const width=Math.round(pad.clientWidth/pad.clientHeight*560);
+  if(!width||width===pad.width)return;
+  pad.width=width;
+  pad.style.backgroundSize=(100*20/width)+'% '+(100/28)+'%';
+  if(selected!==null)renderExample();else paint();
+}
+new ResizeObserver(layout).observe(pad);
+layout();choose(7);
+</script>
+</body>
+</html>
