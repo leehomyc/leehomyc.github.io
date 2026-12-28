@@ -233,7 +233,7 @@ output{min-height:108px;font-size:110px}
 <div class="score">Test accuracy <strong></strong></div></article>
 </div>
 <div class="sr" aria-live="polite" id="spoken"></div>
-<div class="note">Try any two of the five models. Taller bars show which digits each favors.</div>
+<div class="note">Test accuracy is measured on MNIST. Hand-drawn digits can be harder to read.</div>
 <div class="actions"><button id="challenge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1.8 0 3-1.6 4-3M14 9c1-1.6 2.1-3 4-3h3m-3-3 3 3-3 3"/></svg><span>Try a disagreement</span></button>
 <button id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 1 0-7.07-7.07l-1.72 1.71m2.5 5.32a5 5 0 0 0-7.54-.54l-3 3a5 5 0 1 0 7.07 7.07l1.72-1.71"/></svg><span>Copy link</span></button></div>
 <div id="fallback" hidden><label>Copy this digit link <input type="text" readonly></label></div>
@@ -509,49 +509,80 @@ $('challenge').onclick=()=>{
 };
 $('clear').onclick=()=>{reset();display(null)};
 $('undo').onclick=()=>{if(strokes.length){active=null;strokes.pop();paint()}};
+// Render the centerlines on a separate 20 × 20 grid at 8× resolution.
+// The pen width here is in model pixels and is independent of the pad size.
+const raster=document.createElement('canvas');
+const oversample=8;
+raster.width=raster.height=20*oversample;
+const inkCtx=raster.getContext('2d',{willReadFrequently:true});
+function strokeBounds(){
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const stroke of strokes)for(const [u,v] of stroke){
+    left=Math.min(left,u);right=Math.max(right,u);
+    top=Math.min(top,v);bottom=Math.max(bottom,v);
+  }
+  return {left,top,width:right-left,height:bottom-top};
+}
+function trace(context,scale,x0,y0,width){
+  context.lineJoin=context.lineCap='round';
+  context.strokeStyle=context.fillStyle='white';
+  context.lineWidth=width;
+  for(const stroke of strokes){
+    if(!stroke.length)continue;
+    context.beginPath();
+    const [u,v]=stroke[0];
+    if(stroke.length===1){
+      context.arc(x0+scale*u,y0+scale*v,width/2,0,Math.PI*2);
+      context.fill();
+    }else{
+      context.moveTo(x0+scale*u,y0+scale*v);
+      for(let i=1;i<stroke.length;i++)
+        context.lineTo(x0+scale*stroke[i][0],y0+scale*stroke[i][1]);
+      context.stroke();
+    }
+  }
+}
+const brush=3;
+function digitPixels(box){
+  const {left,top,width,height}=box;
+  const n=oversample,side=20*n;
+  const scale=(20-brush)*n/Math.max(width,height);
+  inkCtx.clearRect(0,0,side,side);
+  trace(inkCtx,scale,n*brush/2-left*scale,n*brush/2-top*scale,n*brush);
+  const raw=inkCtx.getImageData(0,0,side,side).data;
+  const mass=new Uint8ClampedArray(400);
+  let total=0,sx=0,sy=0;
+  for(let y=0;y<20;y++)for(let x=0;x<20;x++){
+    let sum=0;
+    for(let j=0;j<n;j++){
+      let p=4*((y*n+j)*side+x*n)+3;
+      for(let i=0;i<n;i++,p+=4)sum+=raw[p];
+    }
+    mass[y*20+x]=sum/(n*n);
+    total+=sum;sx+=x*sum;sy+=y*sum;
+  }
+  if(!total)return null;
+  // MNIST centers the mass around pixel index 14 on each axis.
+  const dx=Math.round(14-sx/total),dy=Math.round(14-sy/total);
+  const pixels=new Uint8ClampedArray(784);
+  for(let y=0;y<20;y++)for(let x=0;x<20;x++)
+    if(x+dx>=0&&x+dx<28&&y+dy>=0&&y+dy<28)
+      pixels[(y+dy)*28+x+dx]=mass[y*20+x];
+  return pixels;
+}
 function paint(){
   frame=0;
   pen.clearRect(0,0,pad.width,pad.height);
   if(!strokes.length){display(null);return}
-  const radius=26;
-  let left=pad.width,top=pad.height,right=0,bottom=0;
-  pen.lineJoin=pen.lineCap='round';
-  pen.strokeStyle=pen.fillStyle='white';pen.lineWidth=2*radius;
-  for(const stroke of strokes){
-    pen.beginPath();
-    for(const [u,v] of stroke){
-      const x=pad.width/2+u*pad.height,y=v*pad.height;
-      left=Math.min(left,x-radius);right=Math.max(right,x+radius);
-      top=Math.min(top,y-radius);bottom=Math.max(bottom,y+radius);
-      pen.lineTo(x,y);
-    }
-    if(stroke.length===1){
-      pen.arc(pad.width/2+stroke[0][0]*pad.height,stroke[0][1]*pad.height,radius,0,Math.PI*2);
-      pen.fill();
-    }else pen.stroke();
+  const box=strokeBounds(),span=Math.max(box.width,box.height);
+  if(span<=.015){
+    // A tap is not a digit. Drop it after release so it cannot shift the next drawing.
+    if(active===null)strokes=[];
+    display(null);
+    return;
   }
-  left=Math.max(0,Math.floor(left));top=Math.max(0,Math.floor(top));
-  const w=Math.min(pad.width,Math.ceil(right))-left,h=Math.min(pad.height,Math.ceil(bottom))-top;
-  if(w<=0||h<=0){display(null);return}
-  // Pool the high-resolution stroke into a 20-pixel box with subpixel centers.
-  const raw=pen.getImageData(left,top,w,h).data;
-  const scale=20/Math.max(w,h);
-  const mass=new Float64Array(784);
-  let total=0,sx=0,sy=0;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const a=raw[(y*w+x)*4+3];
-    if(!a)continue;
-    const col=Math.floor((x+.5)*scale),row=Math.floor((y+.5)*scale);
-    mass[row*28+col]+=a;
-    total+=a;sx+=col*a;sy+=row*a;
-  }
-  if(!total){display(null);return}
-  const dx=Math.round(13.5-sx/total),dy=Math.round(13.5-sy/total);
-  const pixels=new Uint8ClampedArray(784);
-  for(let y=0;y<20;y++)for(let x=0;x<20;x++)
-    if(x+dx>=0&&x+dx<28&&y+dy>=0&&y+dy<28)
-      pixels[(y+dy)*28+x+dx]=mass[y*28+x]*scale*scale;
-  display(pixels);
+  trace(pen,pad.height,pad.width/2,0,Math.max(12,Math.min(52,span*pad.height*brush/(20-brush))));
+  display(digitPixels(box));
 }
 function addPoint(e){
   const r=pad.getBoundingClientRect();
@@ -570,9 +601,20 @@ pad.onpointerdown=e=>{
   strokes.push([]);
   addPoint(e);
 };
-pad.onpointermove=e=>{if(active===e.pointerId)addPoint(e)};
-pad.onpointerup=e=>{if(active===e.pointerId){addPoint(e);active=null}};
-pad.onlostpointercapture=pad.onpointercancel=e=>{if(active===e.pointerId)active=null};
+pad.onpointermove=e=>{
+  if(active!==e.pointerId)return;
+  // Browsers may batch multiple pen positions into one event on fast turns.
+  for(const point of e.getCoalescedEvents?.()||[])addPoint(point);
+  addPoint(e);
+};
+function finishStroke(e){
+  if(active!==e.pointerId)return;
+  if(e.type==='pointerup')addPoint(e);
+  active=null;
+  if(frame)cancelAnimationFrame(frame);
+  paint();
+}
+pad.onpointerup=pad.onlostpointercapture=pad.onpointercancel=finishStroke;
 pad.oncontextmenu=e=>e.preventDefault();
 function layout(){
   const width=Math.round(pad.clientWidth/pad.clientHeight*560);
