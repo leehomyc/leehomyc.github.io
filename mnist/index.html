@@ -406,7 +406,7 @@ article:nth-child(4),.source:nth-child(4){--c:#7540bc;--pale:#eee5ff}
 <div class="score"><span>MNIST<span class="long"> accuracy</span></span><strong></strong></div></article>
 </div>
 <div class="sr" aria-live="polite" id="spoken"></div>
-<div class="note">Same 28 × 28 input. Percentages show accuracy on 10,000 MNIST digits.</div>
+<div class="note">All models see the same 28 × 28 image. Percentages show MNIST test accuracy. Handwriting results vary.</div>
 <div class="actions"><button id="challenge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1.8 0 3-1.6 4-3M14 9c1-1.6 2.1-3 4-3h3m-3-3 3 3-3 3"/></svg><span>Try a disagreement</span></button>
 <button id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 1 0-7.07-7.07l-1.72 1.71m2.5 5.32a5 5 0 0 0-7.54-.54l-3 3a5 5 0 1 0 7.07 7.07l1.72-1.71"/></svg><span>Copy link</span></button></div>
 <div id="fallback" hidden><label>Copy this digit link <input type="text" readonly></label></div>
@@ -452,7 +452,7 @@ article:nth-child(4),.source:nth-child(4){--c:#7540bc;--pale:#eee5ff}
 <p>On the same 10,000 images, Local norm got 9,729 right and Two angles got 9,720 right. Local norm fixed 95 errors and made 86 new ones. Compare them on <a href="#v1-34-i8091">an example they disagree on</a>.</p>
 <p><b>Compact</b> straightens the digit and takes 48 measurements of stroke direction. <b>Dual view</b> combines two ways of estimating slant and uses 64 measurements.</p>
 <p><b>Full grid</b> uses all 75 measurements and a new set of weights. <b>Two angles</b> looks at the fully straightened digit and a second version with some slant left in. It adds their measurements and applies the same 75 weight seeds as Full grid.</p>
-<p>The browser runs JavaScript versions of all seven classifiers. It scales and centers your drawing once and gives each classifier the same 28 × 28 image. Examples come directly from the MNIST test set. The bars are scaled separately for each model and show relative scores. They are not probabilities.</p>
+<p>The browser runs JavaScript versions of all seven classifiers. For hand drawings, the pad ignores stray taps, reduces slant and renders a thinner stroke before centering the ink. Each classifier receives the same 28 × 28 image. Examples come directly from the MNIST test set. The bars are scaled separately for each model and show relative scores. They are not probabilities.</p>
 <p>We evaluated multiple finalists on the public MNIST test set. These are exploratory results, and scores on new handwriting may differ. The optional test uses the <a href="https://github.com/fgnt/mnist">MNIST files mirrored on GitHub</a>. These experiments build on <a href="https://x.com/MilesCranmer/status/2137236204248764563">Miles Cranmer’s NumPy classifier</a> and <a href="https://x.com/SolsticeEm73365">@SolsticeEm73365’s</a> 130-byte Jelly classifier.</p>
 </div>
 <div class="altcode">
@@ -858,19 +858,19 @@ const raster=document.createElement('canvas');
 const oversample=8;
 raster.width=raster.height=20*oversample;
 const inkCtx=raster.getContext('2d',{willReadFrequently:true});
-function strokeBounds(){
+function strokeBounds(lines=strokes){
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
-  for(const stroke of strokes)for(const [u,v] of stroke){
+  for(const stroke of lines)for(const [u,v] of stroke){
     left=Math.min(left,u);right=Math.max(right,u);
     top=Math.min(top,v);bottom=Math.max(bottom,v);
   }
   return {left,top,width:right-left,height:bottom-top};
 }
-function trace(context,scale,x0,y0,width){
+function trace(context,scale,x0,y0,width,lines){
   context.lineJoin=context.lineCap='round';
   context.strokeStyle=context.fillStyle='white';
   context.lineWidth=width;
-  for(const stroke of strokes){
+  for(const stroke of lines){
     if(!stroke.length)continue;
     context.beginPath();
     const [u,v]=stroke[0];
@@ -885,13 +885,53 @@ function trace(context,scale,x0,y0,width){
     }
   }
 }
-const brush=3;
-function digitPixels(box){
+// Use the arc length of each stroke, so a pause or a dense burst of
+// pointer events does not change the estimated slant.
+function normalizeInk(lines,box){
+  let mass=0,mx=0,my=0,mxy=0,myy=0;
+  const span=Math.max(box.width,box.height);
+  const lengths=lines.map(line=>{
+    let length=0;
+    for(let i=1;i<line.length;i++){
+      const [a,b]=line[i-1],[x,y]=line[i];
+      const d=Math.hypot(x-a,y-b);
+      length+=d;
+      mx+=d*(a+x)/2;my+=d*(b+y)/2;
+      mxy+=d*(2*a*b+2*x*y+a*y+x*b)/6;
+      myy+=d*(b*b+b*y+y*y)/3;
+    }
+    mass+=length;
+    return length;
+  });
+  if(!mass)return lines;
+  const slope=(mxy-mx*my/mass)/Math.max(myy-my*my/mass,.001*mass*span*span);
+  const correction=0.45*Math.max(-.6,Math.min(.6,slope));
+  return lines.map((line,j)=>{
+    const points=line.map(([x,y])=>[x-correction*(y-box.top),y]);
+    // Let the round cap cover the pen-down point instead of extending
+    // the lead-in by a full brush radius. Leave closed loops intact.
+    const [a,b]=line[0],[x,y]=line[line.length-1];
+    if(Math.hypot(x-a,y-b)<.12*span)return points;
+    let remaining=Math.min(lengths[j]*.14,.065*span);
+    for(let i=1;i<points.length;i++){
+      const [u,v]=points[i-1],[s,t]=points[i],d=Math.hypot(s-u,t-v);
+      if(d>remaining){
+        points[i-1]=[u+(s-u)*remaining/d,v+(t-v)*remaining/d];
+        return points.slice(i-1);
+      }
+      remaining-=d;
+    }
+    return points;
+  });
+}
+const brush=2.35;
+function digitPixels(lines){
+  const box=strokeBounds(lines);
   const {left,top,width,height}=box;
   const n=oversample,side=20*n;
   const scale=(20-brush)*n/Math.max(width,height);
   inkCtx.clearRect(0,0,side,side);
-  trace(inkCtx,scale,n*brush/2-left*scale,n*brush/2-top*scale,n*brush);
+  trace(inkCtx,scale,n*brush/2-left*scale,n*brush/2-top*scale,n*brush,lines);
   const raw=inkCtx.getImageData(0,0,side,side).data;
   const mass=new Uint8ClampedArray(400);
   let total=0,sx=0,sy=0;
@@ -916,16 +956,17 @@ function digitPixels(box){
 function paint(){
   frame=0;
   pen.clearRect(0,0,pad.width,pad.height);
-  if(!strokes.length){display(null);return}
-  const box=strokeBounds(),span=Math.max(box.width,box.height);
-  if(span<=.015){
-    // A tap is not a digit. Drop it after release so it cannot shift the next drawing.
-    if(active===null)strokes=[];
-    display(null);
-    return;
-  }
-  trace(pen,pad.height,pad.width/2,0,Math.max(12,Math.min(52,span*pad.height*brush/(20-brush))));
-  display(digitPixels(box));
+  // An accidental tap must not rescale an existing digit or add an undo step.
+  const ink=strokes.filter(line=>{
+    const b=strokeBounds([line]);
+    return Math.max(b.width,b.height)>.012;
+  });
+  if(active===null)strokes=ink;
+  if(!ink.length){display(null);return}
+  const box=strokeBounds(ink),span=Math.max(box.width,box.height);
+  trace(pen,pad.height,pad.width/2,0,Math.max(6,span*pad.height*brush/(20-brush)),ink);
+  const lines=normalizeInk(ink,box);
+  display(digitPixels(lines));
 }
 function addPoint(e){
   const r=pad.getBoundingClientRect();
