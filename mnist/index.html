@@ -2,14 +2,14 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MNIST in 169 bytes · Harry Yang</title>
+<title>MNIST in 154 bytes · Harry Yang</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1020px;padding:0 32px 42px;background:#f6f6f1;color:#191b21;font:16px/1.5 system-ui,sans-serif;--blue:#304dec;--line:#dadbd5}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:23px 0;border-bottom:1px solid var(--line)}a{color:var(--blue);text-underline-offset:3px}header a{font-weight:650;color:inherit;text-decoration:none}small,label,h2,.tag{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}small{display:flex;align-items:center;gap:8px;color:#53575f}small:before{content:'';background:#14906c;width:8px;height:8px;border-radius:50%}h1{font-size:clamp(34px,6.8vw,74px);letter-spacing:-.063em;line-height:1.08;margin:36px 0 10px}em{font-style:normal;color:var(--blue)}p{color:#535760;margin:0 0 26px}main{display:grid;grid-template-columns:44% 56%;background:white;border:1px solid var(--line);border-radius:20px;overflow:hidden}section{padding:24px 30px}section+section{border-left:1px solid var(--line);display:flex;flex-direction:column}h2{margin:0}button{font:600 14px system-ui;color:inherit;background:#f4f5f7;border:1px solid #e1e2e6;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover,button.on{background:var(--blue);border-color:var(--blue);color:white}canvas{display:block}#pad{width:100%;aspect-ratio:1;touch-action:none;background-color:#151922;background-image:radial-gradient(#39404b 1px,transparent 1px);background-size:3.57143% 3.57143%;border-radius:12px;margin:14px 0;cursor:crosshair}#samples{display:flex;gap:3px}#samples button{padding:6px 0;min-width:0;width:100%;font:italic 22px Georgia}#answer{font-size:124px;font-weight:650;color:var(--blue);line-height:1.05;letter-spacing:-.07em}#preview{image-rendering:pixelated;width:84px;border-radius:6px;margin-bottom:5px}figure{margin:0;text-align:center;color:#555967;font:12px monospace}.prediction{margin:14px 0 20px}.bars{display:grid;gap:6px;flex:1;margin:12px 0;font:14px monospace}.bar{display:flex;align-items:center;gap:14px}.bar div{background:#f1f2f6;height:10px;border-radius:5px;flex:1}.bar i{display:block;height:100%;background:#bdc4d6;border-radius:5px}.best{color:var(--blue);font-weight:bold}.best i{background:var(--blue)}aside{font-size:13px;color:#636775}details{padding:20px 0;border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600}details p{margin:12px 0;max-width:80ch}footer{font-size:14px;padding:20px 0;color:#535760}
 @media(max-width:690px){body{padding:0 16px 24px}header{padding:16px 0}small{font-size:10px}h1{margin-top:24px}p{font-size:15px;margin-bottom:18px}main{display:block}section{padding:16px}section+section{border:0;border-top:1px solid var(--line)}#pad{max-width:320px;margin:10px auto}#answer{font-size:78px}#preview{width:56px}.prediction{margin:6px 0 14px}.bars{gap:4px}footer{flex-wrap:wrap}}
 #quick{display:none}@media(max-width:690px){#quick{display:block;font-weight:600;font-size:14px}#mini{color:var(--blue);font-size:23px;vertical-align:middle}#samples button{min-height:44px}#clear{min-height:44px}}@media(max-width:365px){#samples{display:grid;grid-template-columns:repeat(5,1fr)}}
 </style>
 <header><a href="/">← Harry Yang</a><small>Runs in your browser</small></header>
-<h1>MNIST in <em>169 bytes</em></h1>
+<h1>MNIST in <em>154 bytes</em></h1>
 <p>Draw with your finger, mouse or pen. Or tap a digit below to try an example.</p>
 <main>
 <section>
@@ -25,24 +25,19 @@
 <aside>Longer bars mean a better match. Scores are scaled for each drawing and aren’t probabilities.</aside>
 </section>
 </main>
-<details><summary>How can a classifier fit in 169 bytes?</summary>
-<p>This version gets 9,527 of 10,000 MNIST test digits right (95.27%). Miles Cranmer’s original 154-byte program gets 9,511 (95.11%). Adding 15 weight characters lets the same formula use 72 features instead of 57.</p>
-<p>We checked all single and paired substitutions of printable ASCII characters that fit the original byte string without escapes. None improved accuracy on the first 50,000 training examples. We then searched longer strings one position at a time and checked candidates on the remaining 10,000 training examples.</p>
-<p>Here is the full 169-byte Python program. Supply a 28 × 28 floating-point image as X. The predicted digit is p. The byte count excludes Python, NumPy and this page.</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#e8eae6;padding:14px;border-radius:8px"><code>from numpy import*
-d=gradient
-p=argmin([*b"+0GZe1hI-YUmra./_J&amp;Uy)xx=xq3f+2_e|#p&amp;fw&amp;0@&amp;SsG-R.b%]Ho 9P `@@`@-`0`@ l ("]**c_[11:21]@fft.irfftn(X*d(d(X))).T[:,:3].flat[:72])</code></pre>
-<p>The trick is to store just 72 characters. Raising their byte values to powers 11 through 20 with signed 64-bit overflow generates ten different sets of weights, one for each digit.</p>
-<p>This JavaScript port centers the ink by its center of mass after fitting it into a 20 × 20 box. It multiplies the image by its second gradients, then computes the first 72 selected values of a multidimensional inverse Fourier transform. Each digit gets a weighted sum. The smallest wins.</p>
+<details><summary>How can a classifier fit in 154 bytes?</summary>
+<p>Miles Cranmer used Astra and PySR to find a short Python program that reportedly recognizes about 95% of MNIST test digits. The 154 bytes include the code and encoded weights. Python, NumPy and this interactive page are separate.</p>
+<p>The trick is to store just 57 characters. Raising their byte values to powers 11 through 20 with signed 64-bit overflow generates ten different sets of weights, one for each digit.</p>
+<p>This JavaScript port centers the ink by its center of mass after fitting it into a 20 × 20 box. It multiplies the image by its second gradients, then computes the first 57 selected values of a multidimensional inverse Fourier transform. Each digit gets a weighted sum. The smallest wins.</p>
 <p>Try drawing the same digit with a different slant. MNIST contains standardized handwriting, so accuracy on your own drawings can vary. The examples are hand-designed strokes.</p></details>
 <footer><span>Demo by Harry Yang</span><a href="https://x.com/MilesCranmer/status/2137236204248764563">Original classifier by Miles Cranmer ↗</a></footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const seed='+0GZe1hI-YUmra./_J&Uy)xx=xq3f+2_e|#p&fw&0@&SsG-R.b%]Ho 9P `@@`@-`0`@ l (';
+const seed='+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P';
 const weights=Array.from({length:10},(_,i)=>Array.from(seed,c=>Number(BigInt.asIntN(64,BigInt(c.charCodeAt(0))**BigInt(i+11)))));
 // Real part of inverse DFT with Hermitian completion along the last axis.
-const basis=Array.from({length:seed.length*3},(_,index)=>{
+const basis=Array.from({length:57*3},(_,index)=>{
  const k=Math.floor(index/3),a=index%3;
  const t=Math.floor(k/18),s=Math.floor(k/6)%3;
  return Float64Array.from({length:784},(_,j)=>{
@@ -60,7 +55,7 @@ function classify(X){
  const g=[grad(X,28),grad(X,1)];
  // np.gradient on stacked gradients also differentiates along the component axis.
  const fields=[g.map(a=>a.map((_,j)=>g[1][j]-g[0][j])),...[28,1].map(h=>g.map(a=>grad(a,h)))];
- const features=Array.from({length:seed.length},(_,k)=>{
+ const features=Array.from({length:57},(_,k)=>{
  let sum=0;
  for(let a=0;a<3;a++)for(let c=0;c<2;c++){
  const b=basis[3*k+a],sign=((Math.floor(k/3)%2)*c)%2?-1:1;
