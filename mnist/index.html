@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MNIST in 154 bytes · Harry Yang</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1020px;padding:0 32px 42px;background:#f6f6f1;color:#191b21;font:16px/1.5 system-ui,sans-serif;--blue:#304dec;--line:#dadbd5}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:23px 0;border-bottom:1px solid var(--line)}a{color:var(--blue);text-underline-offset:3px}header a{font-weight:650;color:inherit;text-decoration:none}small,label,h2,.tag{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}small{display:flex;align-items:center;gap:8px;color:#53575f}small:before{content:'';background:#14906c;width:8px;height:8px;border-radius:50%}h1{font-size:clamp(34px,6.8vw,74px);letter-spacing:-.063em;line-height:1.08;margin:36px 0 10px}em{font-style:normal;color:var(--blue)}p{color:#535760;margin:0 0 26px}main{display:grid;grid-template-columns:44% 56%;background:white;border:1px solid var(--line);border-radius:20px;overflow:hidden}section{padding:24px 30px}section+section{border-left:1px solid var(--line);display:flex;flex-direction:column}h2{margin:0}button{font:600 14px system-ui;color:inherit;background:#f4f5f7;border:1px solid #e1e2e6;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover,button.on{background:var(--blue);border-color:var(--blue);color:white}canvas{display:block}#pad{width:100%;aspect-ratio:1;touch-action:none;background-color:#151922;background-image:radial-gradient(#39404b 1px,transparent 1px);background-size:3.57143% 3.57143%;border-radius:12px;margin:14px 0;cursor:crosshair}#samples{display:flex;gap:3px}#samples button{padding:6px 0;min-width:0;width:100%;font:italic 22px Georgia}#answer{font-size:124px;font-weight:650;color:var(--blue);line-height:1.05;letter-spacing:-.07em}#preview{image-rendering:pixelated;width:84px;border-radius:6px;margin-bottom:5px}figure{margin:0;text-align:center;color:#555967;font:12px monospace}.prediction{margin:14px 0 20px}.bars{display:grid;gap:6px;flex:1;margin:12px 0;font:14px monospace}.bar{display:flex;align-items:center;gap:14px}.bar div{background:#f1f2f6;height:10px;border-radius:5px;flex:1}.bar i{display:block;height:100%;background:#bdc4d6;border-radius:5px}.best{color:var(--blue);font-weight:bold}.best i{background:var(--blue)}aside{font-size:13px;color:#636775}details{padding:20px 0;border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600}details p{margin:12px 0;max-width:80ch}footer{font-size:14px;padding:20px 0;color:#535760}
+@media(max-width:690px){body{padding:0 16px 24px}header{padding:16px 0}small{font-size:10px}h1{margin-top:24px}p{font-size:15px;margin-bottom:18px}main{display:block}section{padding:16px}section+section{border:0;border-top:1px solid var(--line)}#pad{max-width:320px;margin:10px auto}#answer{font-size:78px}#preview{width:56px}.prediction{margin:6px 0 14px}.bars{gap:4px}footer{flex-wrap:wrap}}
+#quick{display:none}@media(max-width:690px){#quick{display:block;font-weight:600;font-size:14px}#mini{color:var(--blue);font-size:23px;vertical-align:middle}#samples button{min-height:44px}#clear{min-height:44px}}@media(max-width:365px){#samples{display:grid;grid-template-columns:repeat(5,1fr)}}
+</style>
+<header><a href="/">← Harry Yang</a><small>Runs in your browser</small></header>
+<h1>MNIST in <em>154 bytes</em></h1>
+<p>Draw with your finger, mouse or pen. Or tap a digit below to try an example.</p>
+<main>
+<section>
+<div class="row"><h2>Draw here</h2><span id="quick">Guess <b id="mini"></b></span><button id="clear">Clear</button></div>
+<canvas id="pad" width="560" height="560" aria-label="Draw a digit here, or use the example buttons below"></canvas>
+<div><div id="samples"></div></div>
+</section>
+<section>
+<h2>Prediction</h2>
+<div class="row prediction"><output id="answer" aria-live="polite">–</output><figure><canvas width="28" height="28" id="preview"></canvas>28 × 28 input</figure></div>
+<h2>Relative match</h2>
+<div class="bars" id="bars"></div>
+<aside>Longer bars mean a better match. Scores are scaled for each drawing and aren’t probabilities.</aside>
+</section>
+</main>
+<details><summary>How can a classifier fit in 154 bytes?</summary>
+<p>Miles Cranmer used Astra and PySR to find a short Python program that reportedly recognizes about 95% of MNIST test digits. The 154 bytes include the code and encoded weights. Python, NumPy and this interactive page are separate.</p>
+<p>The trick is to store just 57 characters. Raising their byte values to powers 11 through 20 with signed 64-bit overflow generates ten different sets of weights, one for each digit.</p>
+<p>This JavaScript port centers the ink by its center of mass after fitting it into a 20 × 20 box. It multiplies the image by its second gradients, then computes the first 57 selected values of a multidimensional inverse Fourier transform. Each digit gets a weighted sum. The smallest wins.</p>
+<p>Try drawing the same digit with a different slant. MNIST contains standardized handwriting, so accuracy on your own drawings can vary. The examples are hand-designed strokes.</p></details>
+<footer><span>Demo by Harry Yang</span><a href="https://x.com/MilesCranmer/status/2137236204248764563">Original classifier by Miles Cranmer ↗</a></footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const seed='+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P';
+const weights=Array.from({length:10},(_,i)=>Array.from(seed,c=>Number(BigInt.asIntN(64,BigInt(c.charCodeAt(0))**BigInt(i+11)))));
+// Real part of inverse DFT with Hermitian completion along the last axis.
+const basis=Array.from({length:57*3},(_,index)=>{
+ const k=Math.floor(index/3),a=index%3;
+ const t=Math.floor(k/18),s=Math.floor(k/6)%3;
+ return Float64Array.from({length:784},(_,j)=>{
+ const y=Math.floor(j/28),x=j%28;
+ return (x===0||x===27?1:2)*Math.cos(2*Math.PI*((y*s/28+x*t/54+(k%3)*a/3)))/(6*28*54);
+ });
+});
+function grad(a,h){
+ return a.map((v,j)=>{
+ const pos=Math.floor(j/h)%28;
+ return pos===0?a[j+h]-v:pos===27?v-a[j-h]:(a[j+h]-a[j-h])/2;
+ });
+}
+function classify(X){
+ const g=[grad(X,28),grad(X,1)];
+ // np.gradient on stacked gradients also differentiates along the component axis.
+ const fields=[g.map(a=>a.map((_,j)=>g[1][j]-g[0][j])),...[28,1].map(h=>g.map(a=>grad(a,h)))];
+ const features=Array.from({length:57},(_,k)=>{
+ let sum=0;
+ for(let a=0;a<3;a++)for(let c=0;c<2;c++){
+ const b=basis[3*k+a],sign=((Math.floor(k/3)%2)*c)%2?-1:1;
+ const f=fields[a][c];
+ for(let j=0;j<784;j++)sum+=sign*b[j]*X[j]*f[j];
+ }
+ return sum;
+ });
+ return weights.map(w=>w.reduce((s,v,i)=>s+v*features[i],0));
+}
+const pad=$('pad'),pen=pad.getContext('2d',{willReadFrequently:true}),view=$('preview').getContext('2d',{willReadFrequently:true});
+pen.lineWidth=54;pen.lineJoin=pen.lineCap='round';pen.strokeStyle='white';
+const rows=weights.map((_,i)=>{
+ const row=document.createElement('div');row.className='bar';
+ row.innerHTML=i+'<div><i></i></div>';$('bars').append(row);return row;
+});
+let left,topY,right,bottom,active=null,example=null;
+function reset(){
+ left=topY=560;right=bottom=0;active=null;example=null;pen.clearRect(0,0,560,560);
+ for(const b of $('samples').children)b.className='';
+}
+function update(){
+ view.fillStyle='#151922';view.fillRect(0,0,28,28);
+ let scores=Array(10).fill(0),winner=-1;
+ if(right>left){
+ const w=right-left,h=bottom-topY,r=20/Math.max(w,h);
+ view.imageSmoothingQuality='high';view.clearRect(0,0,28,28);
+ view.drawImage(pad,left,topY,w,h,4,4,w*r,h*r);
+ const data=view.getImageData(0,0,28,28).data;
+ let sx=0,sy=0,m=0;
+ for(let i=0;i<784;i++){const v=data[i*4+3];sx+=v*(i%28);sy+=v*Math.floor(i/28);m+=v}
+ const X=new Float64Array(784),dx=Math.round(13.5-sx/m),dy=Math.round(13.5-sy/m);
+ for(let i=0;i<784;i++){
+ const x=i%28+dx,y=Math.floor(i/28)+dy;
+ if(x>=0&&x<28&&y>=0&&y<28)X[y*28+x]=data[4*i+3];
+ }
+ view.fillStyle='black';view.fillRect(0,0,28,28);
+ X.forEach((v,i)=>{view.fillStyle='rgb('+v+','+v+','+v+')';view.fillRect(i%28,Math.floor(i/28),1,1)});
+ scores=classify(X);winner=scores.indexOf(Math.min(...scores));
+ }
+ const hi=Math.max(...scores),span=hi-Math.min(...scores);
+ $('mini').textContent=$('answer').textContent=winner<0?'–':winner;
+ rows.forEach((row,i)=>{row.className='bar'+(i===winner?' best':'');row.querySelector('i').style.width=(span?100*(hi-scores[i])/span:0)+'%'});
+}
+function bounds(x,y){left=Math.max(0,Math.min(left,x-28));right=Math.min(560,Math.max(right,x+28));topY=Math.max(0,Math.min(topY,y-28));bottom=Math.min(560,Math.max(bottom,y+28))}
+const paths={
+ 0:'M310 100 C140 85 87 480 250 460 C405 450 460 78 310 100',
+ 1:'M320 100 L245 460',
+ 2:'M135 200 C190 35 480 55 345 240 L120 450 Q260 410 440 435',
+ 3:'M140 160 Q430 5 370 175 Q350 245 248 265 Q444 245 355 385 Q255 510 120 427',
+ 4:'M200 100 L113 316 L433 300 M367 85 L305 467',
+ 5:'M413 100 L195 128 L154 272 C477 150 395 515 115 433',
+ 6:'M366 90 C118 248 104 521 313 432 C494 315 330 184 180 310',
+ 7:'M106 110 Q240 98 443 110 L212 460',
+ 8:'M306 270 C520 92 300 42 196 141 C83 255 520 336 332 443 C180 522 71 357 306 270',
+ 9:'M383 190 C382 9 118 105 149 253 Q233 376 390 155 L275 468'
+};
+function show(n){
+ reset();example=n;pen.stroke(new Path2D(paths[n]));
+ const data=pen.getImageData(0,0,560,560).data;
+ for(let j=0;j<560*560;j++)if(data[4*j+3]){
+ const x=j%560,y=Math.floor(j/560);left=Math.min(left,x);right=Math.max(right,x+1);topY=Math.min(topY,y);bottom=Math.max(bottom,y+1);
+ }
+ $('samples').children[n].className='on';update();
+}
+for(let n=0;n<10;n++){
+ const b=document.createElement('button');b.textContent=n;b.ariaLabel='Try digit '+n;b.onclick=()=>show(n);$('samples').append(b);
+}
+$('clear').onclick=()=>{reset();update()};
+let last,frame=0;
+function point(e){
+ const rect=pad.getBoundingClientRect(),x=(e.clientX-rect.left)*560/rect.width,y=(e.clientY-rect.top)*560/rect.height;
+ bounds(x,y);pen.beginPath();pen.moveTo(...(last||[x,y]));pen.lineTo(x,y);pen.stroke();last=[x,y];
+ if(!frame)frame=requestAnimationFrame(()=>{frame=0;update()});
+}
+pad.onpointerdown=e=>{
+ if(active!==null||e.button!==0)return;
+ if(example!==null)reset();
+ active=e.pointerId;pad.setPointerCapture(active);last=null;point(e);
+};
+pad.onpointermove=e=>{if(active===e.pointerId)point(e)};
+pad.onlostpointercapture=e=>{if(active===e.pointerId)active=null};
+show(7);
+</script>
+</html>
