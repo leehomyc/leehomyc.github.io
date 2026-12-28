@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25T10:31:48.917Z",
+  "updated_at": "2026-12-28T11:29:39.874Z",
   "stars": {
     "123zgj123/FarField": 2,
     "AlanLuSun/General-Keypoint-Detection": 82,
@@ -23,13 +23,13 @@
     "PKU-YuanGroup/Next-Patch-Prediction": 129,
     "shuyansy/MLLM-Semantic-Hallucination": 31,
     "SongweiGe/TATS": 288,
-    "Tencent-Hunyuan/SAGE-GRPO": 130,
+    "Tencent-Hunyuan/SAGE-GRPO": 131,
     "UIOSN/AHPA": 4,
     "vvvvvjdy/D-OPSD": 342,
     "vvvvvjdy/dmdr": 314,
     "WenjieShu/LoopViT": 62,
     "xianzuwu/Niagara": 103,
-    "xmz111/FlowRVS": 105,
+    "xmz111/FlowRVS": 106,
     "yliuls/RotateAttn": 0
   }
 }
